@@ -1,0 +1,300 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'mochanam72@guru.smp.belajar.id';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || isValidTimestamp(data[field]);
+    }
+
+    function isValidKecamatan(kec) {
+      return kec in ['Bugul Kidul', 'Gadingrejo', 'Panggungrejo', 'Purworejo'];
+    }
+
+    function isValidSchoolCategory(cat) {
+      return cat in ['SD_NEGERI', 'SD_SWASTA', 'SMP_NEGERI', 'SMP_SWASTA'];
+    }
+
+    function isValidUserSchoolCategory(cat) {
+      return cat in ['SD_NEGERI', 'SD_SWASTA', 'SMP_NEGERI', 'SMP_SWASTA', 'DINAS'];
+    }
+
+    function isValidAtsStatus(st) {
+      return st in ['DROP_OUT', 'NEVER_ENROLLED', 'NOT_CONTINUING', 'RETURNED_TO_SCHOOL'];
+    }
+
+    function isValidVerificationStatus(vs) {
+      return vs in ['PENDING', 'VERIFIED', 'REVISION_NEEDED'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminEntry(data) {
+      return data.uid is string && isValidId(data.uid) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && isValidId(data.uid) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.role in ['ADMIN_DINAS', 'SCHOOL_OPERATOR'] &&
+             data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120 &&
+             data.schoolNpsn is string && data.schoolNpsn.size() >= 1 && data.schoolNpsn.size() <= 20 &&
+             isValidUserSchoolCategory(data.schoolCategory) &&
+             isValidKecamatan(data.kecamatan) &&
+             data.kelurahan is string && data.kelurahan.size() >= 2 && data.kelurahan.size() <= 60 &&
+             isOptionalString(data, 'phone', 30) &&
+             data.registered is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAtsRecord(data) {
+      return data.ownerUid is string && isValidId(data.ownerUid) &&
+             data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120 &&
+             data.schoolNpsn is string && data.schoolNpsn.size() >= 1 && data.schoolNpsn.size() <= 20 &&
+             isValidSchoolCategory(data.schoolCategory) &&
+             data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+             data.studentNameLower is string && data.studentNameLower.size() >= 2 && data.studentNameLower.size() <= 120 &&
+             data.nisn is string && data.nisn.size() >= 4 && data.nisn.size() <= 20 &&
+             data.gender in ['L', 'P'] &&
+             data.birthDate is string && data.birthDate.size() <= 20 &&
+             data.parentName is string && data.parentName.size() >= 1 && data.parentName.size() <= 120 &&
+             data.address is string && data.address.size() <= 240 &&
+             isValidKecamatan(data.kecamatan) &&
+             data.kelurahan is string && data.kelurahan.size() >= 2 && data.kelurahan.size() <= 60 &&
+             isValidAtsStatus(data.atsStatus) &&
+             data.lastGrade is string && data.lastGrade.size() <= 40 &&
+             data.reason is string && data.reason.size() <= 80 &&
+             data.semester is string && data.semester.size() >= 4 && data.semester.size() <= 30 &&
+             isValidVerificationStatus(data.verificationStatus) &&
+             isOptionalString(data, 'verificationNote', 400) &&
+             isOptionalString(data, 'verifiedByUid', 128) &&
+             isOptionalString(data, 'verifiedByEmail', 200) &&
+             isOptionalTimestamp(data, 'verifiedAt') &&
+             isOptionalString(data, 'notes', 500) &&
+             data.archived is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSemesterArchive(data) {
+      return data.semester is string && data.semester.size() >= 4 && data.semester.size() <= 30 &&
+             data.ownerUid is string && isValidId(data.ownerUid) &&
+             data.totalAts is int && data.totalAts >= 0 &&
+             data.dropOutCount is int && data.dropOutCount >= 0 &&
+             data.neverEnrolledCount is int && data.neverEnrolledCount >= 0 &&
+             data.notContinuingCount is int && data.notContinuingCount >= 0 &&
+             data.returnedCount is int && data.returnedCount >= 0 &&
+             data.verifiedCount is int && data.verifiedCount >= 0 &&
+             data.pendingCount is int && data.pendingCount >= 0 &&
+             data.sdNegeriCount is int && data.sdNegeriCount >= 0 &&
+             data.sdSwastaCount is int && data.sdSwastaCount >= 0 &&
+             data.smpNegeriCount is int && data.smpNegeriCount >= 0 &&
+             data.smpSwastaCount is int && data.smpSwastaCount >= 0 &&
+             data.bugulKidulCount is int && data.bugulKidulCount >= 0 &&
+             data.gadingrejoCount is int && data.gadingrejoCount >= 0 &&
+             data.panggungrejoCount is int && data.panggungrejoCount >= 0 &&
+             data.purworejoCount is int && data.purworejoCount >= 0 &&
+             data.locked is bool &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && isValidId(data.actorUid) &&
+             data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 200 &&
+             data.actorRole in ['ADMIN_DINAS', 'SCHOOL_OPERATOR'] &&
+             data.action in ['CREATE', 'UPDATE', 'DELETE', 'VERIFY', 'REVISION', 'IMPORT', 'ARCHIVE', 'BACKUP', 'REGISTER', 'RESTORE'] &&
+             data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 40 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBackup(data) {
+      return data.ownerUid is string && isValidId(data.ownerUid) &&
+             data.createdByEmail is string && data.createdByEmail.size() >= 1 && data.createdByEmail.size() <= 200 &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+             data.semester is string && data.semester.size() >= 1 && data.semester.size() <= 40 &&
+             data.recordCount is int && data.recordCount >= 0 &&
+             data.format in ['CLOUD_METADATA', 'JSON_LOCAL', 'EXCEL_LOCAL', 'PDF_REPORT'] &&
+             data.checksum is string && data.checksum.size() >= 4 && data.checksum.size() <= 80 &&
+             data.scope in ['ALL_CITY', 'SCHOOL_ONLY'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. Admins Allowlist ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) &&
+                       incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'createdAt']) &&
+                       incoming().uid == uid &&
+                       isValidAdminEntry(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // --- 2. User Profiles (PII-isolated) ---
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(uid) && isOwner(uid) &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'schoolName', 'schoolNpsn', 'schoolCategory', 'kecamatan', 'kelurahan', 'registered', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'schoolName', 'schoolNpsn', 'schoolCategory', 'kecamatan', 'kelurahan', 'phone', 'registered', 'createdAt', 'updatedAt']) &&
+                       incoming().uid == uid &&
+                       isValidUserProfile(incoming()) &&
+                       (isAdmin() || incoming().role == 'SCHOOL_OPERATOR');
+      allow update: if isSignedIn() && isValidId(uid) && isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(uid) &&
+                           incoming().role == existing().role &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'schoolName', 'schoolNpsn', 'schoolCategory', 'kecamatan', 'kelurahan', 'phone', 'registered', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // --- 3. ATS Student Records ---
+    match /ats_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(recordId) &&
+                       incoming().keys().hasAll(['ownerUid', 'schoolName', 'schoolNpsn', 'schoolCategory', 'studentName', 'studentNameLower', 'nisn', 'gender', 'birthDate', 'parentName', 'address', 'kecamatan', 'kelurahan', 'atsStatus', 'lastGrade', 'reason', 'semester', 'verificationStatus', 'archived', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'schoolName', 'schoolNpsn', 'schoolCategory', 'studentName', 'studentNameLower', 'nisn', 'gender', 'birthDate', 'parentName', 'address', 'kecamatan', 'kelurahan', 'atsStatus', 'lastGrade', 'reason', 'semester', 'verificationStatus', 'verificationNote', 'verifiedByUid', 'verifiedByEmail', 'verifiedAt', 'notes', 'archived', 'createdAt', 'updatedAt']) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isValidAtsRecord(incoming()) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().verificationStatus == 'PENDING' &&
+                           incoming().archived == false &&
+                           !('verifiedByUid' in incoming()) &&
+                           !('verifiedByEmail' in incoming()) &&
+                           !('verifiedAt' in incoming()) &&
+                           !('verificationNote' in incoming())
+                         )
+                       );
+      allow update: if isSignedIn() && isValidId(recordId) && isValidAtsRecord(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'schoolNpsn', 'schoolCategory', 'studentName', 'studentNameLower', 'nisn', 'gender', 'birthDate', 'parentName', 'address', 'kecamatan', 'kelurahan', 'atsStatus', 'lastGrade', 'reason', 'semester', 'verificationStatus', 'verificationNote', 'verifiedByUid', 'verifiedByEmail', 'verifiedAt', 'notes', 'archived', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().ownerUid == request.auth.uid &&
+                           existing().archived == false &&
+                           incoming().archived == false &&
+                           (incoming().verificationStatus == 'PENDING' || incoming().verificationStatus == existing().verificationStatus) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'schoolNpsn', 'schoolCategory', 'studentName', 'studentNameLower', 'nisn', 'gender', 'birthDate', 'parentName', 'address', 'kecamatan', 'kelurahan', 'atsStatus', 'lastGrade', 'reason', 'semester', 'verificationStatus', 'notes', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(recordId) &&
+                       (
+                         isAdmin() ||
+                         (existing().ownerUid == request.auth.uid && existing().archived == false && existing().verificationStatus != 'VERIFIED')
+                       );
+    }
+
+    // --- 4. Semester Archives (non-PII aggregate stats) ---
+    match /semester_archives/{archiveId} {
+      allow get: if isSignedIn() && isValidId(archiveId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(archiveId) &&
+                       incoming().keys().hasAll(['semester', 'ownerUid', 'totalAts', 'dropOutCount', 'neverEnrolledCount', 'notContinuingCount', 'returnedCount', 'verifiedCount', 'pendingCount', 'sdNegeriCount', 'sdSwastaCount', 'smpNegeriCount', 'smpSwastaCount', 'bugulKidulCount', 'gadingrejoCount', 'panggungrejoCount', 'purworejoCount', 'locked', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['semester', 'ownerUid', 'totalAts', 'dropOutCount', 'neverEnrolledCount', 'notContinuingCount', 'returnedCount', 'verifiedCount', 'pendingCount', 'sdNegeriCount', 'sdSwastaCount', 'smpNegeriCount', 'smpSwastaCount', 'bugulKidulCount', 'gadingrejoCount', 'panggungrejoCount', 'purworejoCount', 'locked', 'notes', 'createdAt', 'updatedAt']) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isValidSemesterArchive(incoming());
+      allow update: if isAdmin() && isValidId(archiveId) && isValidSemesterArchive(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['semester', 'totalAts', 'dropOutCount', 'neverEnrolledCount', 'notContinuingCount', 'returnedCount', 'verifiedCount', 'pendingCount', 'sdNegeriCount', 'sdSwastaCount', 'smpNegeriCount', 'smpSwastaCount', 'bugulKidulCount', 'gadingrejoCount', 'panggungrejoCount', 'purworejoCount', 'locked', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(archiveId);
+    }
+
+    // --- 5. Immutable Audit Logs ---
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (isAdmin() || existing().actorUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().actorUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(logId) &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'schoolName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'schoolName', 'createdAt']) &&
+                       incoming().actorUid == request.auth.uid &&
+                       isValidAuditLog(incoming()) &&
+                       (isAdmin() || incoming().actorRole == 'SCHOOL_OPERATOR');
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- 6. Backup Registry ---
+    match /backups/{backupId} {
+      allow get: if isSignedIn() && isValidId(backupId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(backupId) &&
+                       incoming().keys().hasAll(['ownerUid', 'createdByEmail', 'label', 'semester', 'recordCount', 'format', 'checksum', 'scope', 'createdAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'createdByEmail', 'label', 'semester', 'recordCount', 'format', 'checksum', 'scope', 'createdAt']) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isValidBackup(incoming()) &&
+                       (isAdmin() || incoming().scope == 'SCHOOL_ONLY');
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(backupId);
+    }
+  }
+}

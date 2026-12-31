@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Allowlist entry for Dinas Pendidikan Kota Pasuruan administrator accounts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator." },
+        "email": { "type": "string", "description": "Verified Google email address of the administrator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile for either Dinas Pendidikan admin or an individual school operator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "displayName": { "type": "string", "description": "Operator or administrator full name." },
+        "role": { "type": "string", "enum": ["ADMIN_DINAS", "SCHOOL_OPERATOR"] },
+        "schoolName": { "type": "string", "description": "Name of school or Dinas Pendidikan." },
+        "schoolNpsn": { "type": "string", "description": "8-digit NPSN for school accounts or DINAS code." },
+        "schoolCategory": { "type": "string", "enum": ["SD_NEGERI", "SD_SWASTA", "SMP_NEGERI", "SMP_SWASTA", "DINAS"] },
+        "kecamatan": { "type": "string", "description": "Kecamatan in Kota Pasuruan." },
+        "kelurahan": { "type": "string", "description": "Kelurahan in Kota Pasuruan." },
+        "phone": { "type": "string", "description": "Optional operator contact number." },
+        "registered": { "type": "boolean", "description": "Whether school profile onboarding is completed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "email", "displayName", "role", "schoolName", "schoolNpsn", "schoolCategory", "kecamatan", "kelurahan", "registered", "createdAt", "updatedAt"]
+    },
+    "AtsRecord": {
+      "title": "AtsRecord",
+      "description": "Record of an Anak Tidak Sekolah (ATS) student in Kota Pasuruan.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "UID of the school account or admin who created the record." },
+        "schoolName": { "type": "string" },
+        "schoolNpsn": { "type": "string" },
+        "schoolCategory": { "type": "string", "enum": ["SD_NEGERI", "SD_SWASTA", "SMP_NEGERI", "SMP_SWASTA"] },
+        "studentName": { "type": "string" },
+        "studentNameLower": { "type": "string" },
+        "nisn": { "type": "string" },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "birthDate": { "type": "string" },
+        "parentName": { "type": "string" },
+        "address": { "type": "string" },
+        "kecamatan": { "type": "string", "enum": ["Bugul Kidul", "Gadingrejo", "Panggungrejo", "Purworejo"] },
+        "kelurahan": { "type": "string" },
+        "atsStatus": { "type": "string", "enum": ["DROP_OUT", "NEVER_ENROLLED", "NOT_CONTINUING", "RETURNED_TO_SCHOOL"] },
+        "lastGrade": { "type": "string" },
+        "reason": { "type": "string" },
+        "semester": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REVISION_NEEDED"] },
+        "verificationNote": { "type": "string" },
+        "verifiedByUid": { "type": "string" },
+        "verifiedByEmail": { "type": "string" },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerUid", "schoolName", "schoolNpsn", "schoolCategory", "studentName", "studentNameLower", "nisn", "gender", "birthDate", "parentName", "address", "kecamatan", "kelurahan", "atsStatus", "lastGrade", "reason", "semester", "verificationStatus", "archived", "createdAt", "updatedAt"]
+    },
+    "SemesterArchive": {
+      "title": "SemesterArchive",
+      "description": "Immutable/admin-managed aggregate snapshot of ATS data per semester for Kota Pasuruan trend charts.",
+      "type": "object",
+      "properties": {
+        "semester": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "totalAts": { "type": "integer" },
+        "dropOutCount": { "type": "integer" },
+        "neverEnrolledCount": { "type": "integer" },
+        "notContinuingCount": { "type": "integer" },
+        "returnedCount": { "type": "integer" },
+        "verifiedCount": { "type": "integer" },
+        "pendingCount": { "type": "integer" },
+        "sdNegeriCount": { "type": "integer" },
+        "sdSwastaCount": { "type": "integer" },
+        "smpNegeriCount": { "type": "integer" },
+        "smpSwastaCount": { "type": "integer" },
+        "bugulKidulCount": { "type": "integer" },
+        "gadingrejoCount": { "type": "integer" },
+        "panggungrejoCount": { "type": "integer" },
+        "purworejoCount": { "type": "integer" },
+        "locked": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["semester", "ownerUid", "totalAts", "dropOutCount", "neverEnrolledCount", "notContinuingCount", "returnedCount", "verifiedCount", "pendingCount", "sdNegeriCount", "sdSwastaCount", "smpNegeriCount", "smpSwastaCount", "bugulKidulCount", "gadingrejoCount", "panggungrejoCount", "purworejoCount", "locked", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable change history and verification audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["ADMIN_DINAS", "SCHOOL_OPERATOR"] },
+        "action": { "type": "string", "enum": ["CREATE", "UPDATE", "DELETE", "VERIFY", "REVISION", "IMPORT", "ARCHIVE", "BACKUP", "REGISTER", "RESTORE"] },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "summary", "schoolName", "createdAt"]
+    },
+    "BackupRecord": {
+      "title": "BackupRecord",
+      "description": "Registry of cloud metadata backups and exported local backup files with checksums.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "createdByEmail": { "type": "string" },
+        "label": { "type": "string" },
+        "semester": { "type": "string" },
+        "recordCount": { "type": "integer" },
+        "format": { "type": "string", "enum": ["CLOUD_METADATA", "JSON_LOCAL", "EXCEL_LOCAL", "PDF_REPORT"] },
+        "checksum": { "type": "string" },
+        "scope": { "type": "string", "enum": ["ALL_CITY", "SCHOOL_ONLY"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "createdByEmail", "label", "semester", "recordCount", "format", "checksum", "scope", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Administrator allowlist managed by Dinas Pendidikan."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles for Dinas Pendidikan and school operator accounts."
+    },
+    "/ats_records/{recordId}": {
+      "schema": { "$ref": "#/entities/AtsRecord" },
+      "description": "Student-level ATS records with per-school ownership and Dinas verification workflow."
+    },
+    "/semester_archives/{archiveId}": {
+      "schema": { "$ref": "#/entities/SemesterArchive" },
+      "description": "Non-PII aggregate semester snapshots for archives and progress charts."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable change log tracking every create, update, delete, verify, import, archive, and backup event."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupRecord" },
+      "description": "Backup snapshots and checksum registry."
+    }
+  }
+}

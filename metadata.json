@@ -1,0 +1,6 @@
+{
+  "name": "ATS Pasuruan",
+  "description": "Aplikasi pendataan, verifikasi, arsip semester, dan pelaporan Anak Tidak Sekolah (ATS) Dinas Pendidikan Kota Pasuruan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
